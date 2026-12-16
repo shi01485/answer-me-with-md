@@ -36,7 +36,7 @@
 
 包名 `answer-me-with-md`，同时提供 DSH 插件与 `amd` 命令：
 
-1. 在 DSH profile 的 `package.json` 的 `dependencies` 中加入 `"answer-me-with-md": "^1.2.0"`，并在 `dsh.profile.bundles` 中加入 `"answer-me-with-md"`（或使用插件管理器的安装入口）。
+1. 在 DSH profile 的 `package.json` 的 `dependencies` 中加入 `"answer-me-with-md": "^1.2.1"`，并在 `dsh.profile.bundles` 中加入 `"answer-me-with-md"`（或使用插件管理器的安装入口）。
 2. 在 profile 目录执行 `pnpm install`（或 `npm install`）。
 3. **完全退出并重启 DSH**。
 
