@@ -1,24 +1,152 @@
 # answer-me-with-md
 
-本地 DSH 插件：仿照 [answer-me-with-html](https://github.com/QingYunA/answer-me-with-html) 的逻辑，把回答写成一份 Markdown 文档并保存到磁盘。
+**把值得留存的回答写成一份 Markdown 文档，而不是让它淹没在聊天记录里。**
 
-- 包名 `@CYU/answer-me-with-md`，通过 `dsh.bundle.patch` 挂载 `@deepseek-ai/dsh-skill-filesystem`，只暴露本包的 `skills/` 目录。
-- 技能 `answer-me-with-md`：模型写 Markdown 草稿，CLI 负责标题、front matter、代码块校验、文件名和落盘。
-- CLI `skills/answer-me-with-md/scripts/amd.mjs`：零依赖，Node 20+。
+![DSH plugin](https://img.shields.io/badge/DSH-plugin-4B5563) ![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white) ![Output](https://img.shields.io/badge/output-Markdown-000000?logo=markdown&logoColor=white)
 
-## 命令
+面向 DeepSeek Harness（DSH）的本地插件，思路来自 [answer-me-with-html](https://github.com/QingYunA/answer-me-with-html)。模型只负责写 Markdown 草稿；标题规范化、代码块校验、文件名生成与落盘由随包附带的零依赖 CLI `amd` 完成。
 
-```bash
-node skills/answer-me-with-md/scripts/amd.mjs render -        # 从 stdin 读草稿，默认写到 <cwd>/.tmp/answers/<slug>.md
-node skills/answer-me-with-md/scripts/amd.mjs render draft.md -o out.md
-node skills/answer-me-with-md/scripts/amd.mjs clean --days 30 --dry-run
-node skills/answer-me-with-md/scripts/amd.mjs config [set outDir <dir>]
+## 为什么
+
+- 复杂回答（对比、方案选型、排查过程、评审）在对话里又长又难回看；写成 `.md` 文件后可以用 DSH 原生 Markdown 预览反复查看。
+- 不给模型增加格式负担：它写纯 Markdown，`amd render` 把它变成结构规范的文档。
+
+## 特性
+
+- **自动触发**：回答有 3 个以上相互关联的部分，或用户说“写成文档 / 整理成 md / 保存下来 / 做个说明”时，技能会主动产出文档。
+- **模型只写草稿**：H1 标题、斜体副标题、元信息行由 CLI 从 front matter 生成。
+- **草稿校验**：未闭合的代码围栏等错误会报出行号（`✗ L<line> ...`）；stdin 草稿自动存到 `drafts/draft-<时间戳>.md`，修正后可重跑。
+- **命名与防重**：按标题生成 slug，重名自动追加 `-2`、`-3`，不会悄悄覆盖旧文档。
+- **零依赖 CLI**：单文件 Node 20+ 脚本，无第三方包。
+- **输出位置可控**：`-o`、配置项 `outDir`、环境变量 `AM_MD_HOME` 与兜底目录。
+
+## 工作原理
+
+1. 对话满足产出条件时，DSH 加载 `answer-me-with-md` 技能。
+2. 模型按约定写 Markdown 草稿，经 stdin 或文件传给 `amd render`。
+3. CLI 解析可选 front matter，规范化标题与副标题，检查代码围栏，确定文件路径并写入 UTF-8 文件。
+4. 模型在回复里给出保存路径，文档可在 DSH 中直接预览。
+
+## 安装
+
+需要：支持 `dsh.bundle.patch` 与 `@deepseek-ai/dsh-skill-filesystem` 的 DSH，以及 Node.js 20+。
+
+把本仓库放到本地任意目录（例如 `E:/plugin-giyhub/answer-me-with-md`），然后在 DSH profile 的 `package.json` 中登记：
+
+```jsonc
+{
+  "dependencies": {
+    "@CYU/answer-me-with-md": "link:E:/plugin-giyhub/answer-me-with-md"
+  },
+  "dsh": {
+    "profile": {
+      // 加进现有的 bundles 数组
+      "bundles": ["…", "@CYU/answer-me-with-md"]
+    }
+  }
+}
 ```
 
-## 与 HTML 版的差异
+在 profile 目录执行 `pnpm install`（pnpm 用 `link:`；npm 用 `file:`），或让插件管理器写入依赖，然后**完全退出并重启 DSH**。
 
-保留：先写结论、结构化章节、表格、代码块、标题/元信息。
-去掉：主题/暗色模式、SVG 自动布局流程图、交互卡片、视频、浏览器自动打开。
-输出：UTF-8 的 `.md` 文件，用 DSH 原生 Markdown 预览查看。
+插件通过 `cordis.patch.yml` 挂载 `@deepseek-ai/dsh-skill-filesystem`，只暴露本包的 `skills/` 目录，提供名为 `answer-me-with-md` 的技能。
 
-源码目录：`E:/plugin-giyhub/answer-me-with-md`。安装接线在 `C:/Users/Administrator/.dsh/profiles/desktop`：`package.json` 的依赖与 `dsh.profile.bundles` 加 `@CYU/answer-me-with-md`，`node_modules/@CYU/answer-me-with-md` 指向本目录；工作区的 `answer-me-with-md` 是指向本目录的 junction。接线后需完全退出并重启 DSH 才会加载。
+## 使用
+
+对话中直接说：
+
+- “把这个方案整理成 md”
+- “写成文档保存下来”
+
+想直接用 CLI：
+
+```bash
+# 从 stdin 读草稿；默认写到 <cwd>/.tmp/answers/<slug>.md
+node skills/answer-me-with-md/scripts/amd.mjs render -
+
+# 渲染文件并指定输出
+node skills/answer-me-with-md/scripts/amd.mjs render draft.md -o out.md
+
+# 覆盖已有文件
+node skills/answer-me-with-md/scripts/amd.mjs render - --replace out.md
+
+# 手动指定标题
+node skills/answer-me-with-md/scripts/amd.mjs render - --title "发布说明"
+```
+
+### CLI 参考
+
+| 命令 | 作用 |
+| --- | --- |
+| `amd render <file\|-> [-o <file>] [--title <标题>] [--replace <file>]` | 渲染并保存草稿；`-` 表示 stdin |
+| `amd clean [--days N] [--all] [--dry-run]` | 清理数据目录 `docs/` 与 `drafts/` 下的 `.md`，默认保留最近 30 天 |
+| `amd config [show \| get <key> \| set <key> <value> \| reset [key]]` | 查看或修改设置，目前仅 `outDir` |
+| `amd --help` / `amd --version` | 帮助与版本 |
+
+`render` 的输出：
+
+- `✓ <path>`：成功，文件已按 UTF-8 写入。
+- `✗ L<line> ...`：草稿有错（如代码块未闭合），修正后重跑；stdin 草稿会保存到 `draft: <path>`。
+
+## 草稿格式
+
+front matter 可选，位于草稿开头两个 `---` 之间：
+
+| 键 | 作用 |
+| --- | --- |
+| `title` | H1 标题。缺省时取草稿里第一个 `#` 标题；再没有就写“文档” |
+| `subtitle` | 副标题，输出为标题下的一行斜体 |
+| `file` | 文件名（英文 slug）；标题不含英文字母时用它 |
+| 其它键（`source`、`date`、`author` ...） | 合并为标题下的一行引用：`> source: … · date: …` |
+
+正文约定：
+
+- 第一段先给结论，之后每个 `##` 一节回答一个问题。
+- 代码块写语言名（`` ```ts ``、`` ```bash ``）；命令给完整可复制的形式。
+- 引用块用于注意点或结论提示，例如 `> **注意**：…`。
+- 图片写成 `![说明](绝对路径)` 单独一行。
+- 不写 `<script>`、内联 CSS、SVG；DSH 的 Markdown 预览不执行脚本。
+- Markdown 没有自动布局流程图：流程或状态用编号步骤、ASCII 箭头图；mermaid 源码块需要支持 mermaid 的渲染器才能看到图。
+
+## 输出位置
+
+按优先级：
+
+1. `-o <file>` / `--replace <file>`
+2. 配置项 `outDir`
+3. `<cwd>/.tmp/answers/<slug>.md`
+4. 写不进去时兜底到 `~/.answer-me-with-md/docs/`
+
+重名自动追加 `-2`、`-3`。数据目录（配置、`docs/`、`drafts/`）默认是 `~/.answer-me-with-md`，可用环境变量 `AM_MD_HOME` 整体移动。
+
+```bash
+node skills/answer-me-with-md/scripts/amd.mjs config set outDir "D:/docs/answers"
+node skills/answer-me-with-md/scripts/amd.mjs config show
+node skills/answer-me-with-md/scripts/amd.mjs clean --days 30 --dry-run
+```
+
+## 与 answer-me-with-html 的差异
+
+| | answer-me-with-html | answer-me-with-md |
+| --- | --- | --- |
+| 输出 | 单文件 HTML | UTF-8 `.md` |
+| 呈现 | 主题/暗色模式、交互卡片、SVG 自动布局、视频 | DSH 原生 Markdown 预览 |
+| 打开方式 | 浏览器自动打开 | 返回文件路径，在 DSH 中预览 |
+
+保留：先写结论、结构化章节、表格、代码块、标题与元信息，以及少说废话的写作规则。
+
+## 仓库结构
+
+```
+answer-me-with-md/
+├── cordis.patch.yml              # DSH bundle patch：挂载 skill-filesystem 提供者
+├── index.js                      # 空入口（DSH 通过 bundle patch 加载）
+├── package.json                  # 包名 @CYU/answer-me-with-md，bin: amd
+└── skills/answer-me-with-md/
+    ├── SKILL.md                  # 技能说明与写作约定
+    └── scripts/amd.mjs           # 零依赖 CLI（render / clean / config）
+```
+
+## 致谢
+
+- [answer-me-with-html](https://github.com/QingYunA/answer-me-with-html)：产出时机判断与写作规则的来源。
