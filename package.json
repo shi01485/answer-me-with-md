@@ -1,6 +1,6 @@
 {
   "name": "answer-me-with-md",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "type": "module",
   "description": "Answer a hard question with a structured Markdown document: the model writes a Markdown draft and the bundled CLI normalizes it and saves a .md file.",
   "license": "MIT",

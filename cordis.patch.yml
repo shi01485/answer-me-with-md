@@ -1,5 +1,6 @@
 # DSH bundle patch for answer-me-with-md.
-# Mounts a skill-filesystem provider whose only root is this package skills/ dir.
+# Mounts a skill-filesystem provider whose only root is this package skills/ dir,
+# plus a host-side plugin that keeps a standing proactive-use rule in the system prompt.
 - insert:
     - id: answer-me-with-md-skill
       name: '@deepseek-ai/dsh-skill-filesystem'
@@ -7,3 +8,6 @@
         providerName: answer-me-with-md
         includeDefaultRoots: false
         bundledSkillDir: !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('answer-me-with-md/package.json')), 'skills')
+    - id: answer-me-with-md-guidance
+      name: answer-me-with-md
+      config: {}

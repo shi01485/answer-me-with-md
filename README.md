@@ -13,7 +13,7 @@
 
 ## 特性
 
-- **自动触发**：回答有 3 个以上相互关联的部分，或用户说“写成文档 / 整理成 md / 保存下来 / 做个说明”时，技能会主动产出文档。
+- **默认主动触发**：插件在系统提示词中常驻一条规则——回答有 2 个以上章节、超过约 15 行，或包含对比、清单、步骤、排查、评审、代码改动说明时，不等用户明确要求就先调用技能产出 `.md` 文档；只有闲聊、一句话回答和简单确认跳过。
 - **模型只写草稿**：H1 标题、斜体副标题、元信息行由 CLI 从 front matter 生成。
 - **Mermaid 图生成规则**：SKILL.md 按信息形态选图（`flowchart` / `stateDiagram-v2` / `sequenceDiagram` / `erDiagram` / `classDiagram`），内置五类图的模板、节点写法与保守语法约定；DSH 预览、GitHub、VSCode、Typora 等可直接渲染成图。
 - **草稿校验**：一次列出全部错误并带行号（`✗ L<line> ...`）：未闭合的代码围栏，mermaid 空图 / 图类型 / 方向错误，引号未闭合，`subgraph`/`alt`/`loop` 等块缺 `end`、`{}` 不配对，以及 `click`/`<script>`；`classDef`/`style` 给建议（`⚠`）不阻止落盘。stdin 草稿自动存到 `drafts/draft-<时间戳>.md`，修正后可重跑。
@@ -36,7 +36,7 @@
 
 包名 `answer-me-with-md`，同时提供 DSH 插件与 `amd` 命令：
 
-1. 在 DSH profile 的 `package.json` 的 `dependencies` 中加入 `"answer-me-with-md": "^1.2.1"`，并在 `dsh.profile.bundles` 中加入 `"answer-me-with-md"`（或使用插件管理器的安装入口）。
+1. 在 DSH profile 的 `package.json` 的 `dependencies` 中加入 `"answer-me-with-md": "^1.2.2"`，并在 `dsh.profile.bundles` 中加入 `"answer-me-with-md"`（或使用插件管理器的安装入口）。
 2. 在 profile 目录执行 `pnpm install`（或 `npm install`）。
 3. **完全退出并重启 DSH**。
 
