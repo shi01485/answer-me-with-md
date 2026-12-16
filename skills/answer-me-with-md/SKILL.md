@@ -12,7 +12,7 @@ description: >-
 
 # Answer me with MD：把复杂回答写成一份 Markdown 文档
 
-你只写 **Markdown 草稿**。`amd` CLI 负责标题规范化、代码块校验、文件名和落盘。不要手写 HTML / CSS / SVG。
+你只写 **Markdown 草稿**（流程图等用 mermaid 代码块）。`amd` CLI 负责标题规范化、代码块与 mermaid 校验、文件名和落盘。不要手写 HTML / CSS / SVG。
 
 回复用户和写草稿都用用户的语言。
 
@@ -60,10 +60,12 @@ MD_EOF
 ````
 
 读输出：
-- `✓ <path>`：成功。文档已按 UTF-8 写入，回复里给出这个路径。
-- `✗ L<line> ...`：草稿有错（如代码块没闭合），修正对应行后重跑。stdin 草稿会存到 `draft: <path>`，可改该文件后 `render <path>` 重试。
+- `✓ <path>`：成功。文档已按 UTF-8 写入，回复里给出这个路径；统计行会给出标题、表格、代码块和 mermaid 图数量。
+- `✗ L<line> ...`：草稿有错（如代码块没闭合、mermaid 图类型缺失、引号或 `end`/`}` 不配对）。一次列出全部错误，逐行修正后重跑。stdin 草稿会存到 `draft: <path>`，可改该文件后 `render <path>` 重试。
+- `⚠ L<line> ...`：建议项（例如用了 `classDef` / `style`），文档仍已写入。
+- 只校验、不落盘：`amd check <file|->`。
 - 覆盖同路径：`render - --replace <path>`，或复用同一个 `-o <file>`。默认路径重名会自动加 `-2`、`-3`。
-- `-o <file>`：指定输出文件（不是目录）。默认写到 `<当前目录>/.tmp/answers/<slug>.md`；写不进去时落到 `~/.answer-me-with-md/docs/`。
+- `-o <file|目录>`：指定输出文件；传已存在的目录时按 slug 在目录里命名。默认写到 `<当前目录>/.tmp/answers/<slug>.md`；写不进去时落到 `~/.answer-me-with-md/docs/`。
 - 环境变量 `AM_MD_HOME` 可整体移动数据目录。
 
 回复只写 2–3 行：一句核心结论，最后一行给文档路径。不要把文档全文贴回对话。
@@ -86,24 +88,102 @@ front matter（可选，位于草稿开头两个 `---` 之间）：
 - 引用块（`>`）用于注意点或结论提示，例如 `> **注意**：…`。
 - 图片写成 `![说明](绝对路径)` 单独一行。
 - 不要写 `<script>`、内联 CSS、SVG：DSH 的 Markdown 预览不会执行脚本，纯文本里也不该出现。
+
 ### 用 Mermaid 画图
 
-流程、结构、时序等用 mermaid 代码块（DSH 预览、GitHub、VSCode、Typora、Obsidian 等都会渲染成图）。
+**什么时候画**：回答“谁连接谁、先后顺序、谁跟谁交互、状态怎么变、数据怎么关联”时画一张图。两三步的线性说明、纯数据对比、操作命令不画图——用编号步骤、表格、代码块。
 
-| 信息形态 | 图类型 | 首行写法 |
-|---|---|---|
-| 流程、架构、调用链、决策分支 | 流程图 | `flowchart LR` 或 `flowchart TD` |
-| 状态机、生命周期 | 状态图 | `stateDiagram-v2` |
-| 多角色往返消息 | 时序图 | `sequenceDiagram` |
-| 数据模型、表关系 | ER 图 | `erDiagram` |
-| 类/接口关系 | 类图 | `classDiagram` |
+判定口径：
+- 有分支、并行或多步依赖的流程 / 架构 / 调用链 → 流程图。
+- 同一对象随事件改变状态 → 状态图；2 个以上角色按时间往返 → 时序图。
+- 实体、字段与基数关系 → ER 图；类 / 接口的继承、实现、依赖 → 类图。
+- 一张图只回答一个问题，节点一般不超过 12 个；图放回相关的 `##` 节。
+- 图里已经表达的关系，正文不要再用编号步骤重复一遍；图前用一句话说明这张图回答什么。
 
-写法约定：
-- 节点 ID 用简单英文（A、B、step1），显示文字放方括号里：`A[读取配置] --> B{校验通过?}`；带判断的出线写标签：`B -->|是| C[写文档]`、`B -->|否| D[直接回答]`。
-- 一张图只回答一个问题，节点一般不超过 12 个；图放在相关的 `##` 节里，图前后不要再用编号步骤重复同一内容。
-- 语法要保守：只用上面几种基础图类型；节点文字含括号、冒号、引号等符号时用双引号包裹 `A["带(括号)的文字"]`；不要用 click、script、classDef 等花哨特性。
-- 图内不押宝在 mermaid 高级语法（subgraph 嵌套、自定义样式、html 标签）上，保证 GitHub 与常见编辑器都能稳定渲染。
-- 需要步骤讲解或命令行时，仍然用编号步骤和代码块，不要硬塞进图里。
+**怎么画**：选类型 → 抄对应模板 → 把节点、连线、标签换成文档里的真实内容（名称前后一致）→ 保存草稿后跑 `amd render`（`amd check` 只校验不落盘）。CLI 会检查图类型、方向、引号、`subgraph`/`end`、`alt`/`end`、`{}` 配对和 `click` 等禁用特性，错误带行号一次列出。
+
+#### 流程图
+
+```mermaid
+flowchart LR
+  A[用户提问] --> B{回答是否复杂?}
+  B -->|是| C[编写草稿]
+  B -->|否| D[直接回答]
+  C --> E[amd render 校验]
+```
+
+- 方向：`LR`、`TD` / `TB`、`RL`、`BT`，写在首行。
+- 节点：`A[动作]` 矩形，`A{判断}` 菱形，`A([开始])` 起止，`A[(数据库)]` 存储。
+- 每条判断出线都写标签：`B -->|是| C`、`B -->|否| D`；回退连线直接指向目标节点。
+- 节点 ID 用简单英文；节点名 `end` 是保留字，改叫 `End`；不要嵌套 `subgraph`。
+
+#### 状态图
+
+```mermaid
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> Validated: amd render 通过
+  Validated --> Saved: 写入文件
+  Saved --> [*]
+```
+
+- `[*]` 表示起点 / 终点；转换标签写事件或条件：`状态 --> 状态: 事件`。
+- 状态 ID 用英文；显示名不同时写 `state "显示名" as Id`。
+
+#### 时序图
+
+```mermaid
+sequenceDiagram
+  participant U as 用户
+  participant A as Agent
+  participant C as amd CLI
+  U->>A: 要求写成文档
+  A->>C: render 草稿
+  C-->>A: 返回文件路径
+  A-->>U: 回复路径
+```
+
+- 先 `participant ID as 显示名` 声明参与者；请求 `->>`，返回 `-->>`。
+- 条件分支 `alt 条件` … `else` … `end`；循环 `loop`、可选 `opt`、并行 `par` 同理，必须写 `end`。
+
+#### ER 图
+
+```mermaid
+erDiagram
+  DOCUMENT ||--o{ DIAGRAM : contains
+  DOCUMENT {
+    string title
+    string path
+  }
+  DIAGRAM {
+    string type
+  }
+```
+
+- 关系：`实体 ||--o{ 实体 : 关系`（一对多）；`||--||` 一对一；`}o--o{` 多对多。
+- 字段块 `实体 { 类型 字段名 }`，一字段一行。
+
+#### 类图
+
+```mermaid
+classDiagram
+  class Answer {
+    +string title
+    +render()
+  }
+  class MermaidDiagram
+  Answer "1" --> "*" MermaidDiagram : contains
+```
+
+- 成员带可见性：`+` public、`-` private、`#` protected；方法写 `+render()`。
+- 关系：`..|>` 实现、`--|>` 继承、`-->` 关联、`..>` 依赖，后面可加 `: 标签`。
+
+#### 共同规则
+
+- 显示文字含括号、冒号、引号、`#` 等符号时，用双引号包起来：`A["校验(草稿)"]`。
+- 只用上面五种基础图；不用 `click`、script、`classDef`、`style`、嵌套 `subgraph`、HTML 标签等花哨或兼容性差的特性。
+- 图内可写 `%% 注释`；引号成对、控制块有 `end`、`{}` 成对，`amd render` 会检查这些。
+- 图负责关系，正文负责细节；同一事实只说一次。
 
 ## 4. 少说废话（正文文字）
 

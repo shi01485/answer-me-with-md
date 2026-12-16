@@ -1,6 +1,6 @@
 {
   "name": "@CYU/answer-me-with-md",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Answer a hard question with a structured Markdown document: the model writes a Markdown draft and the bundled CLI normalizes it and saves a .md file.",
@@ -12,6 +12,7 @@
     "index.js",
     "cordis.patch.yml",
     "skills",
+    "examples",
     "README.md"
   ],
   "dsh": {
@@ -21,5 +22,8 @@
   },
   "engines": {
     "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/amd.test.mjs"
   }
 }

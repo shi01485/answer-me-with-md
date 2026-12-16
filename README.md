@@ -4,7 +4,7 @@
 
 ![DSH plugin](https://img.shields.io/badge/DSH-plugin-4B5563) ![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white) ![Output](https://img.shields.io/badge/output-Markdown-000000?logo=markdown&logoColor=white)
 
-面向 DeepSeek Harness（DSH）的本地插件，思路来自 [answer-me-with-html](https://github.com/QingYunA/answer-me-with-html)。模型只负责写 Markdown 草稿；标题规范化、代码块校验、文件名生成与落盘由随包附带的零依赖 CLI `amd` 完成。
+面向 DeepSeek Harness（DSH）的本地插件，思路来自 [answer-me-with-html](https://github.com/QingYunA/answer-me-with-html)。模型只负责写 Markdown 草稿（含 mermaid 图源码）；标题规范化、代码块与 mermaid 校验、文件名生成与落盘由随包附带的零依赖 CLI `amd` 完成。
 
 ## 为什么
 
@@ -15,8 +15,8 @@
 
 - **自动触发**：回答有 3 个以上相互关联的部分，或用户说“写成文档 / 整理成 md / 保存下来 / 做个说明”时，技能会主动产出文档。
 - **模型只写草稿**：H1 标题、斜体副标题、元信息行由 CLI 从 front matter 生成。
-- **Mermaid 逻辑图**：SKILL.md 约定按信息形态写 `flowchart` / `stateDiagram-v2` / `sequenceDiagram` / `erDiagram` / `classDiagram`，DSH 预览、GitHub、VSCode、Typora 等可直接渲染成图。
-- **草稿校验**：未闭合的代码围栏、空的或首行不是合法图类型的 mermaid 块会报出行号（`✗ L<line> ...`）；stdin 草稿自动存到 `drafts/draft-<时间戳>.md`，修正后可重跑。
+- **Mermaid 图生成规则**：SKILL.md 按信息形态选图（`flowchart` / `stateDiagram-v2` / `sequenceDiagram` / `erDiagram` / `classDiagram`），内置五类图的模板、节点写法与保守语法约定；DSH 预览、GitHub、VSCode、Typora 等可直接渲染成图。
+- **草稿校验**：一次列出全部错误并带行号（`✗ L<line> ...`）：未闭合的代码围栏，mermaid 空图 / 图类型 / 方向错误，引号未闭合，`subgraph`/`alt`/`loop` 等块缺 `end`、`{}` 不配对，以及 `click`/`<script>`；`classDef`/`style` 给建议（`⚠`）不阻止落盘。stdin 草稿自动存到 `drafts/draft-<时间戳>.md`，修正后可重跑。
 - **命名与防重**：按标题生成 slug，重名自动追加 `-2`、`-3`，不会悄悄覆盖旧文档。
 - **零依赖 CLI**：单文件 Node 20+ 脚本，无第三方包。
 - **输出位置可控**：`-o`、配置项 `outDir`、环境变量 `AM_MD_HOME` 与兜底目录。
@@ -25,7 +25,7 @@
 
 1. 对话满足产出条件时，DSH 加载 `answer-me-with-md` 技能。
 2. 模型按约定写 Markdown 草稿，经 stdin 或文件传给 `amd render`。
-3. CLI 解析可选 front matter，规范化标题与副标题，检查代码围栏，确定文件路径并写入 UTF-8 文件。
+3. CLI 解析可选 front matter，规范化标题与副标题，检查代码围栏与 mermaid 语法底线，确定文件路径并写入 UTF-8 文件。
 4. 模型在回复里给出保存路径，文档可在 DSH 中直接预览。
 
 ## 安装
@@ -68,26 +68,37 @@ node skills/answer-me-with-md/scripts/amd.mjs render -
 # 渲染文件并指定输出
 node skills/answer-me-with-md/scripts/amd.mjs render draft.md -o out.md
 
+# -o 传已有目录时，按 slug 在目录里命名
+node skills/answer-me-with-md/scripts/amd.mjs render draft.md -o ./docs
+
 # 覆盖已有文件
 node skills/answer-me-with-md/scripts/amd.mjs render - --replace out.md
 
 # 手动指定标题
 node skills/answer-me-with-md/scripts/amd.mjs render - --title "发布说明"
+
+# 只校验草稿，不写文件
+node skills/answer-me-with-md/scripts/amd.mjs check draft.md
+
+# 运行测试
+node --test test/amd.test.mjs
 ```
 
 ### CLI 参考
 
 | 命令 | 作用 |
 | --- | --- |
-| `amd render <file\|-> [-o <file>] [--title <标题>] [--replace <file>]` | 渲染并保存草稿；`-` 表示 stdin |
+| `amd render <file\|-> [-o <file\|dir>] [--title <标题>] [--replace <file>]` | 渲染并保存草稿；`-` 表示 stdin；`-o` 可给文件或已存在的目录 |
+| `amd check <file\|->` | 只校验草稿（围栏与 mermaid），不写文件 |
 | `amd clean [--days N] [--all] [--dry-run]` | 清理数据目录 `docs/` 与 `drafts/` 下的 `.md`，默认保留最近 30 天 |
 | `amd config [show \| get <key> \| set <key> <value> \| reset [key]]` | 查看或修改设置，目前仅 `outDir` |
 | `amd --help` / `amd --version` | 帮助与版本 |
 
 `render` 的输出：
 
-- `✓ <path>`：成功，文件已按 UTF-8 写入。
-- `✗ L<line> ...`：草稿有错（如代码块未闭合），修正后重跑；stdin 草稿会保存到 `draft: <path>`。
+- `✓ <path>`：成功，文件已按 UTF-8 写入；下一行统计给出标题、表格、代码块和 mermaid 图数量。
+- `✗ L<line> ...`：草稿有错，一次列出全部错误与行号，修正后重跑；stdin 草稿会保存到 `draft: <path>`。
+- `⚠ L<line> ...`：建议项（如 `classDef` / `style`），文件已写入。
 
 ## 草稿格式
 
@@ -108,6 +119,13 @@ front matter 可选，位于草稿开头两个 `---` 之间：
 - 图片写成 `![说明](绝对路径)` 单独一行。
 - 不写 `<script>`、内联 CSS、SVG；DSH 的 Markdown 预览不执行脚本。
 - 流程图、状态图、时序图、ER 图、类图用 `mermaid` 代码块，由渲染器自动布局（DSH 预览、GitHub 等均已支持）；操作步骤或命令行仍用编号步骤和代码块。
+
+### Mermaid 图
+
+- 选型：流程 / 架构 / 分支 → `flowchart LR`；状态变化 → `stateDiagram-v2`；多角色往返 → `sequenceDiagram`；实体关系 → `erDiagram`；类与接口 → `classDiagram`。
+- 生成规则与五类模板在 [skills/answer-me-with-md/SKILL.md](skills/answer-me-with-md/SKILL.md) 的“用 Mermaid 画图”一节：节点 ID 用英文、带符号的文字加双引号、判断出线写标签、一张图只回答一个问题（节点 ≤ 12）。
+- `amd render` / `amd check` 校验：空图、图类型、方向、双引号配对、`subgraph`/`alt`/`loop`/`opt`/`par` 等块的 `end`、状态/类/ER 字段块的 `{}` 配对、`click` 与 `<script>`；`classDef` / `style` 仅提示。
+- 完整可渲染示例：[examples/mermaid-gallery.md](examples/mermaid-gallery.md)。
 
 ## 输出位置
 
@@ -132,9 +150,10 @@ node skills/answer-me-with-md/scripts/amd.mjs clean --days 30 --dry-run
 | --- | --- | --- |
 | 输出 | 单文件 HTML | UTF-8 `.md` |
 | 呈现 | 主题/暗色模式、交互卡片、SVG 自动布局、视频 | DSH 原生 Markdown 预览 |
+| 图 | 自定义 flow/state/er/class 等块，由 `am` 计算 SVG 坐标 | Mermaid 代码块（五类基础图），由渲染器自动布局 |
 | 打开方式 | 浏览器自动打开 | 返回文件路径，在 DSH 中预览 |
 
-保留：先写结论、结构化章节、表格、代码块、标题与元信息，以及少说废话的写作规则。
+保留：先写结论、结构化章节、表格、代码块、标题与元信息、按信息形态选图的思路，以及少说废话的写作规则。Mermaid 的生成模板与校验由本插件自己维护。
 
 ## 仓库结构
 
@@ -143,9 +162,13 @@ answer-me-with-md/
 ├── cordis.patch.yml              # DSH bundle patch：挂载 skill-filesystem 提供者
 ├── index.js                      # 空入口（DSH 通过 bundle patch 加载）
 ├── package.json                  # 包名 @CYU/answer-me-with-md，bin: amd
+├── examples/
+│   └── mermaid-gallery.md        # 五类图的渲染示例（由 amd render 生成）
+├── test/
+│   └── amd.test.mjs              # node --test 测试
 └── skills/answer-me-with-md/
-    ├── SKILL.md                  # 技能说明与写作约定
-    └── scripts/amd.mjs           # 零依赖 CLI（render / clean / config）
+    ├── SKILL.md                  # 技能说明、写作约定与 Mermaid 生成规则/模板
+    └── scripts/amd.mjs           # 零依赖 CLI（render / check / clean / config）
 ```
 
 ## 致谢

@@ -1,14 +1,41 @@
 #!/usr/bin/env node
 // answer-me-with-md CLI — zero dependencies, Node 20+.
-// Commands: render | clean | config | help | version
+// Commands: render | check | clean | config | help | version
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 
-const VERSION = '1.0.0';
+const VERSION = readVersion();
 const CONFIG_KEYS = ['outDir'];
+
+function readVersion() {
+  try {
+    return JSON.parse(fs.readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')).version || '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
+class DraftErrors extends Error {
+  constructor(items) {
+    super(items[0].message);
+    this.items = items;
+  }
+}
+
+function printDraftErrors(e) {
+  if (e instanceof DraftErrors) {
+    for (const it of e.items) console.log(it.line ? '\u2717 L' + it.line + ' ' + it.message : '\u2717 ' + it.message);
+    return true;
+  }
+  if (e instanceof UserError) {
+    console.log(e.line ? '\u2717 L' + e.line + ' ' + e.message : '\u2717 ' + e.message);
+    return true;
+  }
+  return false;
+}
 
 class UserError extends Error {
   constructor(message, line) {
@@ -113,38 +140,132 @@ function splitFrontMatter(lines) {
   return { meta, bodyLines: lines.slice(end + 1) };
 }
 
-function findFenceErrors(lines) {
+const MERMAID_TYPES = [
+  'flowchart', 'graph', 'sequenceDiagram', 'stateDiagram-v2', 'stateDiagram', 'classDiagram-v2', 'classDiagram', 'erDiagram',
+  'gantt', 'pie', 'timeline', 'mindmap', 'journey', 'gitGraph', 'quadrantChart', 'xychart-beta', 'requirementDiagram',
+  'block-beta', 'architecture-beta', 'packet-beta', 'kanban', 'radar-beta', 'sankey-beta', 'treemap-beta',
+];
+const C4_TYPE = /^C4(Context|Container|Component|Dynamic|Deployment)$/;
+const BRACED_TYPES = new Set(['stateDiagram-v2', 'stateDiagram', 'classDiagram', 'classDiagram-v2', 'erDiagram']);
+
+function stripQuoted(text) {
+  return text.replace(/"(?:[^"\\]|\\.)*"/g, '');
+}
+
+function scanCodeBlocks(lines) {
+  const errors = [];
+  const warnings = [];
+  let diagrams = 0;
   let open = null;
-  const mermaidErrors = [];
   for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(/^\s{0,3}(`{3,}|~{3,})\s*([^\s`]*)/);
+    const m = lines[i].match(/^\s{0,3}(\x60{3,}|~{3,})(.*)$/);
     if (!m) continue;
-    const ch = m[1][0];
-    if (!open) open = { char: ch, len: m[1].length, line: i + 1, info: (m[2] || '').toLowerCase() };
-    else if (open.char === ch) {
-      if (m[1].length >= open.len && !(m[2] || '').trim() && open.info === 'mermaid') {
-        const err = checkMermaidBlock(lines, open.line, i + 1);
-        if (err) mermaidErrors.push(err);
+    const marks = m[1];
+    const tail = m[2];
+    const ch = marks[0];
+    if (!open) {
+      if (ch === '\x60' && tail.includes('\x60')) continue;
+      open = { ch, len: marks.length, line: i + 1, info: tail.trim().split(/\s+/)[0].toLowerCase() };
+      continue;
+    }
+    if (ch === open.ch && marks.length >= open.len && tail.trim() === '') {
+      if (open.info === 'mermaid') {
+        const res = checkMermaidBlock(lines, open.line, i + 1);
+        errors.push(...res.errors);
+        warnings.push(...res.warnings);
+        diagrams++;
       }
       open = null;
     }
   }
-  if (open) return [{ line: open.line, message: '未闭合的代码块（从此行开始）' }];
-  return mermaidErrors;
+  if (open) errors.push({ line: open.line, message: '未闭合的代码块（从此行开始）' });
+  errors.sort((a, b) => a.line - b.line);
+  warnings.sort((a, b) => a.line - b.line);
+  return { errors, warnings, diagrams };
 }
 
 function checkMermaidBlock(lines, openLine, closeLine) {
-  let body = lines.slice(openLine, closeLine - 1).map((l) => l.trim()).filter(Boolean);
-  if (!body.length) return { line: openLine, message: 'mermaid 图是空的' };
-  if (body[0] === '---') {
-    const end = body.indexOf('---', 1);
-    if (end === -1) return { line: openLine + 1, message: 'mermaid 配置块缺少结束的 ---' };
-    body = body.slice(end + 1);
-    if (!body.length) return { line: openLine, message: 'mermaid 图缺少图类型声明' };
+  const errors = [];
+  const warnings = [];
+  const body = [];
+  for (let i = openLine; i < closeLine - 1; i++) body.push({ line: i + 1, text: lines[i] });
+  const nonEmpty = body.filter((x) => x.text.trim() !== '');
+  if (!nonEmpty.length) return { errors: [{ line: openLine, message: 'mermaid 图是空的' }], warnings };
+  let start = 0;
+  if (nonEmpty[0].text.trim() === '---') {
+    const end = nonEmpty.findIndex((x, k) => k > 0 && x.text.trim() === '---');
+    if (end === -1) return { errors: [{ line: nonEmpty[0].line, message: 'mermaid 配置块缺少结束的 ---' }], warnings };
+    start = end + 1;
   }
-  const types = /^(flowchart|graph|sequenceDiagram|stateDiagram(-v2)?|classDiagram(-v2)?|erDiagram|gantt|pie|timeline|mindmap|journey|gitGraph|quadrantChart|xychart-beta|requirementDiagram|C4(Context|Container|Component|Dynamic|Deployment)|block-beta|architecture-beta|packet-beta|kanban|radar-beta|sankey-beta|treemap-beta)\b/;
-  if (!types.test(body[0])) return { line: openLine + 1, message: 'mermaid 首行应为图类型（如 flowchart LR、sequenceDiagram、stateDiagram-v2、erDiagram、classDiagram）' };
-  return null;
+  const rest = nonEmpty.slice(start);
+  if (!rest.length) return { errors: [{ line: openLine + 1, message: 'mermaid 图缺少图类型声明' }], warnings };
+  const head = rest[0];
+  const hm = head.text.trim().match(/^([A-Za-z][\w-]*)(?:\s+(.*))?$/);
+  const type = hm ? hm[1] : '';
+  if (!hm || !(MERMAID_TYPES.includes(type) || C4_TYPE.test(type))) {
+    return { errors: [{ line: head.line, message: 'mermaid 首行应为图类型（如 flowchart LR、sequenceDiagram、stateDiagram-v2、erDiagram、classDiagram）' }], warnings };
+  }
+  if ((type === 'flowchart' || type === 'graph') && hm[2] && hm[2].trim() && !/^(LR|RL|TB|TD|BT)$/.test(hm[2].trim())) {
+    errors.push({ line: head.line, message: 'mermaid 方向只能是 LR / RL / TB / TD / BT' });
+  }
+
+  const isFlow = type === 'flowchart' || type === 'graph';
+  const isSeq = type === 'sequenceDiagram';
+  const isEr = type === 'erDiagram';
+  const braced = BRACED_TYPES.has(type);
+  let subgraphs = 0;
+  let subgraphLine = 0;
+  const seqStack = [];
+  let braceDepth = 0;
+  let firstOpenBrace = 0;
+
+  for (const { line, text } of rest.slice(1)) {
+    const raw = text.trim();
+    if (!raw || raw.startsWith('%%')) continue;
+    if ((raw.match(/(?<!\\)"/g) || []).length % 2) errors.push({ line, message: 'mermaid 双引号未闭合' });
+    if (/^click\b/.test(raw)) errors.push({ line, message: 'mermaid 不要使用 click 交互指令' });
+    if (/<script\b/i.test(raw)) errors.push({ line, message: 'mermaid 不要写 <script>' });
+    if (/^(classDef|style)\b/.test(raw)) warnings.push({ line, message: '建议去掉 ' + raw.split(/\s+/)[0] + ' 样式，各渲染器兼容性不一致' });
+
+    const bare = stripQuoted(raw);
+    if (isFlow) {
+      if (/^subgraph\b/.test(bare)) {
+        if (subgraphs > 0) errors.push({ line, message: 'mermaid 不要嵌套 subgraph' });
+        subgraphs++;
+        if (!subgraphLine) subgraphLine = line;
+      } else if (/^end\s*$/.test(bare)) {
+        if (subgraphs > 0) subgraphs--;
+        else errors.push({ line, message: 'end 是 flowchart 的保留字：多余的 end，或把节点改名为 End' });
+      }
+    }
+    if (isSeq) {
+      const bm = bare.match(/^(alt|loop|opt|par|critical|break|rect|box)\b/);
+      if (bm) seqStack.push({ line, kw: bm[1] });
+      else if (/^end\s*$/.test(bare)) {
+        if (seqStack.length) seqStack.pop();
+        else errors.push({ line, message: '多余的 end（没有对应的 alt/loop/opt 等块）' });
+      }
+    }
+    if (braced && !(isEr && /--|\.\./.test(raw))) {
+      for (const ch of bare) {
+        if (ch === '{') {
+          if (braceDepth === 0) firstOpenBrace = line;
+          braceDepth++;
+        } else if (ch === '}') {
+          braceDepth--;
+          if (braceDepth < 0) {
+            errors.push({ line, message: '多余的 }' });
+            braceDepth = 0;
+          }
+        }
+      }
+    }
+  }
+
+  if (isFlow && subgraphs > 0) errors.push({ line: subgraphLine, message: 'subgraph 缺少对应的 end' });
+  for (const s of seqStack) errors.push({ line: s.line, message: s.kw + ' 缺少对应的 end' });
+  if (braceDepth > 0) errors.push({ line: firstOpenBrace, message: '缺少对应的 }' });
+  return { errors, warnings };
 }
 
 function parseDraft(raw, flags) {
@@ -152,8 +273,8 @@ function parseDraft(raw, flags) {
   if (normalized.trim() === '') throw new UserError('草稿内容为空');
   const rawLines = normalized.split(/\r?\n/);
 
-  const fenceErrors = findFenceErrors(rawLines);
-  if (fenceErrors.length) throw new UserError(fenceErrors[0].message, fenceErrors[0].line);
+  const scan = scanCodeBlocks(rawLines);
+  if (scan.errors.length) throw new DraftErrors(scan.errors);
 
   const { meta, bodyLines } = splitFrontMatter(rawLines);
   let lines = bodyLines.slice();
@@ -193,7 +314,7 @@ function parseDraft(raw, flags) {
   while (collapsed.length && collapsed[collapsed.length - 1].trim() === '') collapsed.pop();
 
   const text = collapsed.join('\n') + '\n';
-  return { text, title, slug: slugify(meta.file) || slugify(title) || 'doc-' + stamp() };
+  return { text, title, slug: slugify(meta.file) || slugify(title) || 'doc-' + stamp(), diagrams: scan.diagrams, warnings: scan.warnings };
 }
 
 function docStats(text) {
@@ -261,9 +382,8 @@ async function cmdRender(argv) {
   try {
     draft = parseDraft(raw, flags);
   } catch (e) {
-    if (e instanceof UserError) {
-      if (e.line) console.log('✗ L' + e.line + ' ' + e.message);
-      else console.log('✗ ' + e.message);
+    if (e instanceof DraftErrors || e instanceof UserError) {
+      printDraftErrors(e);
       if (fromStdin) {
         try {
           const draftDir = path.join(dataDir(), 'drafts');
@@ -280,15 +400,12 @@ async function cmdRender(argv) {
 
   const cfg = loadConfig();
   let outPath;
-  let explicitTarget = false;
 
   if (flags.replace) {
     outPath = path.resolve(expandHome(flags.replace));
-    explicitTarget = true;
   } else if (flags.output) {
     const o = path.resolve(expandHome(flags.output));
     outPath = fs.existsSync(o) && fs.statSync(o).isDirectory() ? path.join(o, draft.slug + '.md') : o;
-    explicitTarget = true;
   } else {
     outPath = path.join(pickDefaultDir(cfg), draft.slug + '.md');
     if (fs.existsSync(outPath)) {
@@ -305,9 +422,42 @@ async function cmdRender(argv) {
 
   const s = docStats(draft.text);
   console.log('✓ ' + outPath);
-  console.log('  ' + s.lines + ' 行 · ' + s.headings + ' 个标题 · ' + s.tables + ' 个表格 · ' + s.code + ' 段代码');
-  void explicitTarget;
+  console.log('  ' + s.lines + ' 行 · ' + s.headings + ' 个标题 · ' + s.tables + ' 个表格 · ' + s.code + ' 段代码' + (draft.diagrams ? ' · ' + draft.diagrams + ' 张图' : ''));
+  for (const w of draft.warnings) console.log('⚠ L' + w.line + ' ' + w.message);
   return 0;
+}
+
+async function cmdCheck(argv) {
+  const { flags, rest } = parseArgv(argv);
+  if (flags.help) {
+    console.log('用法: amd check <file|->');
+    return 0;
+  }
+  if (!rest.length) throw new UserError('check 需要一个输入（文件路径或 -）');
+  if (rest.length > 1) throw new UserError('check 只接受一个输入（文件路径或 -）');
+  const input = rest[0];
+  let raw;
+  if (input === '-') raw = await readStdin();
+  else {
+    try {
+      raw = fs.readFileSync(path.resolve(expandHome(input)), 'utf8');
+    } catch {
+      throw new UserError('无法读取草稿文件：' + input);
+    }
+  }
+  try {
+    const draft = parseDraft(raw, {});
+    const s = docStats(draft.text);
+    for (const w of draft.warnings) console.log('⚠ L' + w.line + ' ' + w.message);
+    console.log('✓ 草稿有效 · ' + s.lines + ' 行 · ' + s.headings + ' 个标题' + (draft.diagrams ? ' · ' + draft.diagrams + ' 张图' : ''));
+    return 0;
+  } catch (e) {
+    if (e instanceof DraftErrors || e instanceof UserError) {
+      printDraftErrors(e);
+      return 1;
+    }
+    throw e;
+  }
 }
 
 function cmdClean(argv) {
@@ -403,6 +553,8 @@ function printHelp() {
   console.log('用法:');
   console.log('  amd render <file|-> [-o <file>] [--title <标题>] [--replace <file>]');
   console.log('                                渲染并保存草稿；- 表示从 stdin 读取');
+  console.log('  amd check <file|->');
+  console.log('                                只校验草稿（围栏与 mermaid），不落盘');
   console.log('  amd clean [--days 30] [--all] [--dry-run]');
   console.log('                                清理数据目录 docs/ 与 drafts/ 下的 .md');
   console.log('  amd config [show | get <key> | set <key> <value> | reset [key]]');
@@ -432,6 +584,7 @@ async function main() {
   const cmd = argv[0];
   const rest = argv.slice(1);
   if (cmd === 'render') return await cmdRender(rest);
+  if (cmd === 'check') return await cmdCheck(rest);
   if (cmd === 'clean') return cmdClean(rest);
   if (cmd === 'config') return cmdConfig(rest);
   throw new UserError('未知命令：' + cmd + '（运行 amd --help）');
