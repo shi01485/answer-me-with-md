@@ -1,0 +1,25 @@
+{
+  "name": "@local/answer-me-with-md",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Answer a hard question with a structured Markdown document: the model writes a Markdown draft and the bundled CLI normalizes it and saves a .md file.",
+  "main": "index.js",
+  "bin": {
+    "amd": "skills/answer-me-with-md/scripts/amd.mjs"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "skills",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
