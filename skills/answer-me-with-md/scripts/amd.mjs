@@ -115,14 +115,36 @@ function splitFrontMatter(lines) {
 
 function findFenceErrors(lines) {
   let open = null;
+  const mermaidErrors = [];
   for (let i = 0; i < lines.length; i++) {
-    const m = lines[i].match(/^\s{0,3}(`{3,}|~{3,})/);
+    const m = lines[i].match(/^\s{0,3}(`{3,}|~{3,})\s*([^\s`]*)/);
     if (!m) continue;
     const ch = m[1][0];
-    if (!open) open = { char: ch, line: i + 1 };
-    else if (open.char === ch) open = null;
+    if (!open) open = { char: ch, len: m[1].length, line: i + 1, info: (m[2] || '').toLowerCase() };
+    else if (open.char === ch) {
+      if (m[1].length >= open.len && !(m[2] || '').trim() && open.info === 'mermaid') {
+        const err = checkMermaidBlock(lines, open.line, i + 1);
+        if (err) mermaidErrors.push(err);
+      }
+      open = null;
+    }
   }
-  return open ? [{ line: open.line, message: '未闭合的代码块（从此行开始）' }] : [];
+  if (open) return [{ line: open.line, message: '未闭合的代码块（从此行开始）' }];
+  return mermaidErrors;
+}
+
+function checkMermaidBlock(lines, openLine, closeLine) {
+  let body = lines.slice(openLine, closeLine - 1).map((l) => l.trim()).filter(Boolean);
+  if (!body.length) return { line: openLine, message: 'mermaid 图是空的' };
+  if (body[0] === '---') {
+    const end = body.indexOf('---', 1);
+    if (end === -1) return { line: openLine + 1, message: 'mermaid 配置块缺少结束的 ---' };
+    body = body.slice(end + 1);
+    if (!body.length) return { line: openLine, message: 'mermaid 图缺少图类型声明' };
+  }
+  const types = /^(flowchart|graph|sequenceDiagram|stateDiagram(-v2)?|classDiagram(-v2)?|erDiagram|gantt|pie|timeline|mindmap|journey|gitGraph|quadrantChart|xychart-beta|requirementDiagram|C4(Context|Container|Component|Dynamic|Deployment)|block-beta|architecture-beta|packet-beta|kanban|radar-beta|sankey-beta|treemap-beta)\b/;
+  if (!types.test(body[0])) return { line: openLine + 1, message: 'mermaid 首行应为图类型（如 flowchart LR、sequenceDiagram、stateDiagram-v2、erDiagram、classDiagram）' };
+  return null;
 }
 
 function parseDraft(raw, flags) {

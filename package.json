@@ -1,6 +1,6 @@
 {
   "name": "@CYU/answer-me-with-md",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Answer a hard question with a structured Markdown document: the model writes a Markdown draft and the bundled CLI normalizes it and saves a .md file.",

@@ -15,7 +15,8 @@
 
 - **自动触发**：回答有 3 个以上相互关联的部分，或用户说“写成文档 / 整理成 md / 保存下来 / 做个说明”时，技能会主动产出文档。
 - **模型只写草稿**：H1 标题、斜体副标题、元信息行由 CLI 从 front matter 生成。
-- **草稿校验**：未闭合的代码围栏等错误会报出行号（`✗ L<line> ...`）；stdin 草稿自动存到 `drafts/draft-<时间戳>.md`，修正后可重跑。
+- **Mermaid 逻辑图**：SKILL.md 约定按信息形态写 `flowchart` / `stateDiagram-v2` / `sequenceDiagram` / `erDiagram` / `classDiagram`，GitHub、VSCode、Typora 等可直接渲染成图。
+- **草稿校验**：未闭合的代码围栏、空的或首行不是合法图类型的 mermaid 块会报出行号（`✗ L<line> ...`）；stdin 草稿自动存到 `drafts/draft-<时间戳>.md`，修正后可重跑。
 - **命名与防重**：按标题生成 slug，重名自动追加 `-2`、`-3`，不会悄悄覆盖旧文档。
 - **零依赖 CLI**：单文件 Node 20+ 脚本，无第三方包。
 - **输出位置可控**：`-o`、配置项 `outDir`、环境变量 `AM_MD_HOME` 与兜底目录。
