@@ -26,7 +26,7 @@
 1. 对话满足产出条件时，DSH 加载 `answer-me-with-md` 技能。
 2. 模型按约定写 Markdown 草稿，经 stdin 或文件传给 `amd render`。
 3. CLI 解析可选 front matter，规范化标题与副标题，检查代码围栏与 mermaid 语法底线，确定文件路径并写入 UTF-8 文件。
-4. 模型在回复里给出保存路径，文档可在 DSH 中直接预览。
+4. 模型在回复里给出可点击的 Markdown 文件链接（`[打开<文档名>](<绝对路径，正斜杠>)`），在 DSH 中点击即可打开预览。
 
 ## 安装
 
@@ -36,7 +36,7 @@
 
 包名 `answer-me-with-md`，同时提供 DSH 插件与 `amd` 命令：
 
-1. 在 DSH profile 的 `package.json` 的 `dependencies` 中加入 `"answer-me-with-md": "^1.2.2"`，并在 `dsh.profile.bundles` 中加入 `"answer-me-with-md"`（或使用插件管理器的安装入口）。
+1. 在 DSH profile 的 `package.json` 的 `dependencies` 中加入 `"answer-me-with-md": "^1.2.3"`，并在 `dsh.profile.bundles` 中加入 `"answer-me-with-md"`（或使用插件管理器的安装入口）。
 2. 在 profile 目录执行 `pnpm install`（或 `npm install`）。
 3. **完全退出并重启 DSH**。
 
@@ -168,7 +168,7 @@ node skills/answer-me-with-md/scripts/amd.mjs clean --days 30 --dry-run
 | 输出 | 单文件 HTML | UTF-8 `.md` |
 | 呈现 | 主题/暗色模式、交互卡片、SVG 自动布局、视频 | DSH 原生 Markdown 预览 |
 | 图 | 自定义 flow/state/er/class 等块，由 `am` 计算 SVG 坐标 | Mermaid 代码块（五类基础图），由渲染器自动布局 |
-| 打开方式 | 浏览器自动打开 | 返回文件路径，在 DSH 中预览 |
+| 打开方式 | 浏览器自动打开 | 返回可点击文件链接，在 DSH 中预览 |
 
 保留：先写结论、结构化章节、表格、代码块、标题与元信息、按信息形态选图的思路，以及少说废话的写作规则。Mermaid 的生成模板与校验由本插件自己维护。
 
