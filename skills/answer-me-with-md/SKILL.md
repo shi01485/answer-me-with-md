@@ -88,7 +88,7 @@ front matter（可选，位于草稿开头两个 `---` 之间）：
 - 不要写 `<script>`、内联 CSS、SVG：DSH 的 Markdown 预览不会执行脚本，纯文本里也不该出现。
 ### 用 Mermaid 画图
 
-流程、结构、时序等用 mermaid 代码块（GitHub、VSCode、Typora、Obsidian 等都会渲染成图；DSH 内置预览暂不渲染时显示为源码，不影响文件本身）。
+流程、结构、时序等用 mermaid 代码块（DSH 预览、GitHub、VSCode、Typora、Obsidian 等都会渲染成图）。
 
 | 信息形态 | 图类型 | 首行写法 |
 |---|---|---|

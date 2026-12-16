@@ -15,7 +15,7 @@
 
 - **自动触发**：回答有 3 个以上相互关联的部分，或用户说“写成文档 / 整理成 md / 保存下来 / 做个说明”时，技能会主动产出文档。
 - **模型只写草稿**：H1 标题、斜体副标题、元信息行由 CLI 从 front matter 生成。
-- **Mermaid 逻辑图**：SKILL.md 约定按信息形态写 `flowchart` / `stateDiagram-v2` / `sequenceDiagram` / `erDiagram` / `classDiagram`，GitHub、VSCode、Typora 等可直接渲染成图。
+- **Mermaid 逻辑图**：SKILL.md 约定按信息形态写 `flowchart` / `stateDiagram-v2` / `sequenceDiagram` / `erDiagram` / `classDiagram`，DSH 预览、GitHub、VSCode、Typora 等可直接渲染成图。
 - **草稿校验**：未闭合的代码围栏、空的或首行不是合法图类型的 mermaid 块会报出行号（`✗ L<line> ...`）；stdin 草稿自动存到 `drafts/draft-<时间戳>.md`，修正后可重跑。
 - **命名与防重**：按标题生成 slug，重名自动追加 `-2`、`-3`，不会悄悄覆盖旧文档。
 - **零依赖 CLI**：单文件 Node 20+ 脚本，无第三方包。
@@ -107,7 +107,7 @@ front matter 可选，位于草稿开头两个 `---` 之间：
 - 引用块用于注意点或结论提示，例如 `> **注意**：…`。
 - 图片写成 `![说明](绝对路径)` 单独一行。
 - 不写 `<script>`、内联 CSS、SVG；DSH 的 Markdown 预览不执行脚本。
-- Markdown 没有自动布局流程图：流程或状态用编号步骤、ASCII 箭头图；mermaid 源码块需要支持 mermaid 的渲染器才能看到图。
+- 流程图、状态图、时序图、ER 图、类图用 `mermaid` 代码块，由渲染器自动布局（DSH 预览、GitHub 等均已支持）；操作步骤或命令行仍用编号步骤和代码块。
 
 ## 输出位置
 
