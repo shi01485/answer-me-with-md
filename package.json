@@ -1,9 +1,24 @@
 {
-  "name": "@CYU/answer-me-with-md",
+  "name": "answer-me-with-md",
   "version": "1.2.0",
-  "private": true,
   "type": "module",
   "description": "Answer a hard question with a structured Markdown document: the model writes a Markdown draft and the bundled CLI normalizes it and saves a .md file.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shi01485/answer-me-with-md.git"
+  },
+  "homepage": "https://github.com/shi01485/answer-me-with-md#readme",
+  "bugs": {
+    "url": "https://github.com/shi01485/answer-me-with-md/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh",
+    "markdown",
+    "mermaid",
+    "skill"
+  ],
   "main": "index.js",
   "bin": {
     "amd": "skills/answer-me-with-md/scripts/amd.mjs"

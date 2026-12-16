@@ -2,7 +2,7 @@
 
 **把值得留存的回答写成一份 Markdown 文档，而不是让它淹没在聊天记录里。**
 
-![DSH plugin](https://img.shields.io/badge/DSH-plugin-4B5563) ![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white) ![Output](https://img.shields.io/badge/output-Markdown-000000?logo=markdown&logoColor=white)
+![npm](https://img.shields.io/npm/v/answer-me-with-md) ![DSH plugin](https://img.shields.io/badge/DSH-plugin-4B5563) ![Node](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white) ![Output](https://img.shields.io/badge/output-Markdown-000000?logo=markdown&logoColor=white)
 
 面向 DeepSeek Harness（DSH）的本地插件，思路来自 [answer-me-with-html](https://github.com/QingYunA/answer-me-with-html)。模型只负责写 Markdown 草稿（含 mermaid 图源码）；标题规范化、代码块与 mermaid 校验、文件名生成与落盘由随包附带的零依赖 CLI `amd` 完成。
 
@@ -32,23 +32,40 @@
 
 需要：支持 `dsh.bundle.patch` 与 `@deepseek-ai/dsh-skill-filesystem` 的 DSH，以及 Node.js 20+。
 
+### 从 npm 安装
+
+包名 `answer-me-with-md`，同时提供 DSH 插件与 `amd` 命令：
+
+1. 在 DSH profile 的 `package.json` 的 `dependencies` 中加入 `"answer-me-with-md": "^1.2.0"`，并在 `dsh.profile.bundles` 中加入 `"answer-me-with-md"`（或使用插件管理器的安装入口）。
+2. 在 profile 目录执行 `pnpm install`（或 `npm install`）。
+3. **完全退出并重启 DSH**。
+
+想在终端直接使用 CLI，可另装全局命令：
+
+```bash
+npm install -g answer-me-with-md
+amd --help
+```
+
+### 从源码 / 本地目录安装
+
 把本仓库放到本地任意目录（例如 `E:/plugin-giyhub/answer-me-with-md`），然后在 DSH profile 的 `package.json` 中登记：
 
 ```jsonc
 {
   "dependencies": {
-    "@CYU/answer-me-with-md": "link:E:/plugin-giyhub/answer-me-with-md"
+    "answer-me-with-md": "link:E:/plugin-giyhub/answer-me-with-md"
   },
   "dsh": {
     "profile": {
       // 加进现有的 bundles 数组
-      "bundles": ["…", "@CYU/answer-me-with-md"]
+      "bundles": ["…", "answer-me-with-md"]
     }
   }
 }
 ```
 
-在 profile 目录执行 `pnpm install`（pnpm 用 `link:`；npm 用 `file:`），或让插件管理器写入依赖，然后**完全退出并重启 DSH**。
+在 profile 目录执行 `pnpm install`（pnpm 用 `link:`；npm 用 `file:`），然后**完全退出并重启 DSH**。
 
 插件通过 `cordis.patch.yml` 挂载 `@deepseek-ai/dsh-skill-filesystem`，只暴露本包的 `skills/` 目录，提供名为 `answer-me-with-md` 的技能。
 
@@ -161,7 +178,8 @@ node skills/answer-me-with-md/scripts/amd.mjs clean --days 30 --dry-run
 answer-me-with-md/
 ├── cordis.patch.yml              # DSH bundle patch：挂载 skill-filesystem 提供者
 ├── index.js                      # 空入口（DSH 通过 bundle patch 加载）
-├── package.json                  # 包名 @CYU/answer-me-with-md，bin: amd
+├── package.json                  # 包名 answer-me-with-md，bin: amd
+├── LICENSE                       # MIT
 ├── examples/
 │   └── mermaid-gallery.md        # 五类图的渲染示例（由 amd render 生成）
 ├── test/
