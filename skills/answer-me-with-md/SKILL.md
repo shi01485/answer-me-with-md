@@ -2,13 +2,12 @@
 name: answer-me-with-md
 argument-hint: "[config [key value] | clean]"
 description: >-
-  Save substantive answers as Markdown documents. Use proactively in EVERY session, without waiting
-  for the user to ask: comparisons, plans, investigations, troubleshooting, reviews, checklists,
-  field/API mappings, code-change summaries, or any answer with 2+ sections or ~15+ lines.
-  Skip only small talk, simple acknowledgements, and one-line replies.
+  Save an answer as a Markdown document only when the user explicitly asks for a document,
+  report, file, or export. Default to answering in chat; do not create documents merely
+  because an answer is long or has multiple sections.
 ---
 
-# Answer me with MD：把复杂回答写成一份 Markdown 文档
+# Answer me with MD：把需要留存的回答写成一份 Markdown 文档
 
 你只写 **Markdown 草稿**（流程图等用 mermaid 代码块）。`amd` CLI 负责标题规范化、代码块与 mermaid 校验、文件名和落盘。不要手写 HTML / CSS / SVG。
 
@@ -31,15 +30,19 @@ node "<SKILL_DIR>/scripts/amd.mjs" clean --days 30 --dry-run
 
 ## 1. 什么时候产出文档
 
-满足任一条就产出（**用户没有明确要求也要产出**，不要等用户说“写成文档 / 整理成 md”）：
-- 回答有 2 个以上章节或小标题，或预计正文超过约 15 行。
-- 有对比、取舍、方案选型、能力/字段/接口/数据清单。
-- 有步骤、流程、排查过程、调研结论、代码改动说明或带证据的评审。
-- 用户明确说“写成文档 / 整理成 md / 保存下来 / 做个说明”。
+**默认不产出：直接在对话里回答。** 只有用户明确要求文档类交付物时才使用本技能：
+- 明确要“写成文档 / 整理成 md / 保存为文件 / 导出报告 / 写一份方案书、操作手册或评审报告”。
+- 明确要求把前面或现有的内容整理、保存成文件。
 
-不产出：闲聊、一句话结论、简单确认或进度播报（正文很短时）、用户明确只要对话里的简短回答。
-向其他 agent 汇报（子代理结果）不产出文档，除非任务明确要求。
-不确定时倾向产出：生成文档成本很低，而漏掉后用户得再要求一次。
+以下情况都不要产出文档，直接对话回答：
+- 普通问答、解释、简短对比、清单、状态/进度汇报、排查过程、代码改动说明与常规评审。
+- 仅因为回答有 2 个以上章节或小标题、超过约 15 行，或主题涉及对比、选型、步骤、排查、调研、评审。
+- 向其他 agent 汇报（子代理结果），除非任务明确要求文档。
+- 用户没提文档，只是问了一个复杂问题。
+- 同一任务已经产出过文档，后续补充或追问默认留在对话里，不要每轮新建文档。
+- 用户明确只想对话里看简短回答。
+
+**拿不准时按“不需要文档”处理，直接对话回答。** 不要为了留存而主动生成文档；只有用户明确要文档时才落盘。
 
 ## 2. 工作流（一次命令）
 

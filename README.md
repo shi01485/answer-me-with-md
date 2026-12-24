@@ -13,7 +13,7 @@
 
 ## 特性
 
-- **默认主动触发**：插件在系统提示词中常驻一条规则——回答有 2 个以上章节、超过约 15 行，或包含对比、清单、步骤、排查、评审、代码改动说明时，不等用户明确要求就先调用技能产出 `.md` 文档；只有闲聊、一句话回答和简单确认跳过。
+- **按需触发，不主动落盘**：从 1.3.0 起，只有用户明确要求文档类交付物（如“写成 md”“整理成文件”“导出报告”“写一份方案书或操作手册”）才调用技能产出 `.md`。普通问答、复杂长篇回答、对比、排查、评审、进度/结果汇报和代码改动说明都直接在对话里回答，不会仅因回答有多个小节或超过约 15 行就自动生成文件。
 - **模型只写草稿**：H1 标题、斜体副标题、元信息行由 CLI 从 front matter 生成。
 - **Mermaid 图生成规则**：SKILL.md 按信息形态选图（`flowchart` / `stateDiagram-v2` / `sequenceDiagram` / `erDiagram` / `classDiagram`），内置五类图的模板、节点写法与保守语法约定；DSH 预览、GitHub、VSCode、Typora 等可直接渲染成图。
 - **草稿校验**：一次列出全部错误并带行号（`✗ L<line> ...`）：未闭合的代码围栏，mermaid 空图 / 图类型 / 方向错误，引号未闭合，`subgraph`/`alt`/`loop` 等块缺 `end`、`{}` 不配对，以及 `click`/`<script>`；`classDef`/`style` 给建议（`⚠`）不阻止落盘。stdin 草稿自动存到 `drafts/draft-<时间戳>.md`，修正后可重跑。
@@ -23,7 +23,7 @@
 
 ## 工作原理
 
-1. 对话满足产出条件时，DSH 加载 `answer-me-with-md` 技能。
+1. 用户明确要求文档类交付物时，DSH 加载 `answer-me-with-md` 技能。
 2. 模型按约定写 Markdown 草稿，经 stdin 或文件传给 `amd render`。
 3. CLI 解析可选 front matter，规范化标题与副标题，检查代码围栏与 mermaid 语法底线，确定文件路径并写入 UTF-8 文件。
 4. 模型在回复里给出可点击的 Markdown 文件链接（`[打开<文档名>](<绝对路径，正斜杠>)`），在 DSH 中点击即可打开预览。
@@ -36,7 +36,7 @@
 
 包名 `answer-me-with-md`，同时提供 DSH 插件与 `amd` 命令：
 
-1. 在 DSH profile 的 `package.json` 的 `dependencies` 中加入 `"answer-me-with-md": "^1.2.3"`，并在 `dsh.profile.bundles` 中加入 `"answer-me-with-md"`（或使用插件管理器的安装入口）。
+1. 在 DSH profile 的 `package.json` 的 `dependencies` 中加入 `"answer-me-with-md": "^1.3.0"`，并在 `dsh.profile.bundles` 中加入 `"answer-me-with-md"`（或使用插件管理器的安装入口）。
 2. 在 profile 目录执行 `pnpm install`（或 `npm install`）。
 3. **完全退出并重启 DSH**。
 
@@ -75,6 +75,8 @@ amd --help
 
 - “把这个方案整理成 md”
 - “写成文档保存下来”
+
+插件只会在你明确提出这类要求时生成文件；如果只是问了一个复杂问题，回答会留在对话里。
 
 想直接用 CLI：
 
@@ -177,13 +179,14 @@ node skills/answer-me-with-md/scripts/amd.mjs clean --days 30 --dry-run
 ```
 answer-me-with-md/
 ├── cordis.patch.yml              # DSH bundle patch：挂载 skill-filesystem 提供者
-├── index.js                      # 空入口（DSH 通过 bundle patch 加载）
+├── index.js                      # 宿主插件：注入“何时该用技能”的系统提示词
 ├── package.json                  # 包名 answer-me-with-md，bin: amd
 ├── LICENSE                       # MIT
 ├── examples/
 │   └── mermaid-gallery.md        # 五类图的渲染示例（由 amd render 生成）
 ├── test/
-│   └── amd.test.mjs              # node --test 测试
+│   ├── amd.test.mjs              # node --test 测试
+│   └── guidance.test.mjs         # 触发时机回归测试
 └── skills/answer-me-with-md/
     ├── SKILL.md                  # 技能说明、写作约定与 Mermaid 生成规则/模板
     └── scripts/amd.mjs           # 零依赖 CLI（render / check / clean / config）

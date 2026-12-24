@@ -1,8 +1,8 @@
 {
   "name": "answer-me-with-md",
-  "version": "1.2.3",
+  "version": "1.3.0",
   "type": "module",
-  "description": "Answer a hard question with a structured Markdown document: the model writes a Markdown draft and the bundled CLI normalizes it and saves a .md file.",
+  "description": "Save an answer as a structured Markdown document when explicitly requested: the model writes a Markdown draft and the bundled CLI normalizes it and saves a .md file.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -39,6 +39,6 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "node --test test/amd.test.mjs"
+    "test": "node --test test/amd.test.mjs test/guidance.test.mjs"
   }
 }
